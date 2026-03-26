@@ -27,7 +27,6 @@ module uart_rx #(
         logic [MESSAGE_BITS-1:0] rx_shift;
         logic                    rx_valid;
         logic                    rx_err;
-
         logic                    rx_metastable;
         logic                    rx_sync;
     } state_t;

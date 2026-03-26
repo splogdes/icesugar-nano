@@ -1,4 +1,9 @@
-module echo (
+module echo #(
+    parameter CLK_FREQ     = 12000000,
+    parameter BAUD_RATE    = 115200,
+    parameter FRAC_BITS    = 4,
+    parameter MESSAGE_BITS = 8
+)(
     input logic                    clk,
     input logic                    rx,
     output logic                   tx
@@ -23,31 +28,31 @@ module echo (
     logic       rx_valid;
 
     uart_rx #(
-        .CLK_FREQ       (12000000),
-        .BAUD_RATE      (115200),
-        .FRAC_BITS      (4),
-        .MESSAGE_BITS   (8)
+        .CLK_FREQ       (CLK_FREQ),
+        .BAUD_RATE      (BAUD_RATE),
+        .FRAC_BITS      (FRAC_BITS),
+        .MESSAGE_BITS   (MESSAGE_BITS)
     ) uart_rx_inst (
-        .clk        (clk),
-        .rst        (1'b0),
-        .rx         (rx),
-        .rx_data    (rx_data),
-        .rx_valid   (rx_valid),
-        .rx_err     ()
+        .clk            (clk),
+        .rst            (1'b0),
+        .rx             (rx),
+        .rx_data        (rx_data),
+        .rx_valid       (rx_valid),
+        .rx_err         ()
     );
 
     uart_tx #(
-        .CLK_FREQ       (12000000),
-        .BAUD_RATE      (115200),
-        .FRAC_BITS      (4),
-        .MESSAGE_BITS   (8)
+        .CLK_FREQ       (CLK_FREQ),
+        .BAUD_RATE      (BAUD_RATE),
+        .FRAC_BITS      (FRAC_BITS),
+        .MESSAGE_BITS   (MESSAGE_BITS)
     ) uart_tx_inst (
-        .clk        (clk),
-        .rst        (1'b0),
-        .start      (state_q.tx_start),
-        .tx_data    (state_q.tx_data),
-        .tx         (tx),
-        .tx_busy    (tx_busy)
+        .clk            (clk),
+        .rst            (1'b0),
+        .start          (state_q.tx_start),
+        .tx_data        (state_q.tx_data),
+        .tx             (tx),
+        .tx_busy        (tx_busy)
     );
 
     always_comb begin
@@ -59,7 +64,11 @@ module echo (
             IDLE: begin
                 if (rx_valid) begin
                     state_d.mode     = ECHO_BYTE;
-                    state_d.tx_data  = rx_data;
+                    if (rx_data >= "a" && rx_data <= "z") begin
+                        state_d.tx_data  = rx_data - ("a" - "A");
+                    end else begin
+                        state_d.tx_data  = rx_data;
+                    end
                     state_d.tx_start = 1'b1;
                 end
             end
