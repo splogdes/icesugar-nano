@@ -19,20 +19,23 @@ module top #(
     localparam WAKEUP = 8'hAB;
 
     typedef enum logic [2:0] {
-        IDLE       = 3'b000,
-        SEND_WAKEUP,
-        WAIT_WAKEUP,
-        START_READ_JEDEC,
-        READ_JEDEC,
-        SEND_UART,
-        DONE
+        INIT_WAIT = 3'b000,
+        IDLE = 3'b001,
+        SEND_WAKEUP = 3'b010,
+        WAIT_WAKEUP = 3'b011,
+        START_READ_JEDEC = 3'b100,
+        READ_JEDEC = 3'b101,
+        SEND_UART = 3'b110,
+        DONE = 3'b111
     } mode_t;
 
     typedef struct packed {
         mode_t                   mode;
 
         logic [3:0][7:0]         jedec;
-        logic [2:0]              jedec_index;
+        logic [3:0]              jedec_index;
+
+        logic                    first_byte;
 
         logic [7:0]              flash_tx_data;
         logic                    flash_start;
@@ -86,6 +89,7 @@ module top #(
         .tx_busy        (uart_tx_busy)
     );
 
+    logic [3:0] jedec_nibble;
 
     always_comb begin
         state_d = state_q;
@@ -96,7 +100,15 @@ module top #(
         state_d.uart_start  = 1'b0;
         state_d.flash_tx_data = '0;
 
+        jedec_nibble = '0;
+
         case (state_q.mode)
+            INIT_WAIT: begin
+                state_d.done_counter = state_q.done_counter + 1;
+                if (state_q.done_counter == '1) begin
+                    state_d.mode = IDLE;
+                end
+            end
             IDLE: begin
                 state_d.flash_tx_data = WAKEUP;
                 state_d.flash_start   = 1'b1;
@@ -128,29 +140,47 @@ module top #(
                     state_d.jedec_index = state_q.jedec_index + 1;
                     state_d.jedec[state_q.jedec_index] = flash_rx_data;
                     if (state_q.jedec_index == 3) begin
-                        state_d.mode         = SEND_UART;
-                        state_d.jedec_index  = 1;
-                        state_d.uart_tx_data = state_q.jedec[0];
-                        state_d.uart_start   = 1'b1;
+                        state_d.mode        = SEND_UART;
+                        state_d.jedec_index = '0;
                     end
                 end
             end
             SEND_UART: begin
                 if (~uart_tx_busy && ~state_q.uart_start) begin
+                    state_d.uart_start  = 1'b1;
                     state_d.jedec_index = state_q.jedec_index + 1;
-                    state_d.uart_tx_data = state_q.jedec[state_q.jedec_index];
-                    state_d.uart_start   = 1'b1;
-                    if (state_q.jedec_index == 3) begin
-                        state_d.mode = DONE;
-                        state_d.done_counter = '0;
+
+                    case (state_q.jedec_index)
+                        4'd0: state_d.uart_tx_data = "0";
+                        4'd1: state_d.uart_tx_data = "x";
+                        4'd2: jedec_nibble = state_q.jedec[1][7:4];
+                        4'd3: jedec_nibble = state_q.jedec[1][3:0];
+                        4'd4: jedec_nibble = state_q.jedec[2][7:4];
+                        4'd5: jedec_nibble = state_q.jedec[2][3:0];
+                        4'd6: jedec_nibble = state_q.jedec[3][7:4];
+                        4'd7: jedec_nibble = state_q.jedec[3][3:0];
+                        4'd8: state_d.uart_tx_data = 8'h0D; // '\r'
+                        4'd9: begin
+                            state_d.uart_tx_data = 8'h0A; // '\n'
+                            state_d.mode         = DONE;
+                            state_d.done_counter = '0;
+                        end
+                        default: begin
+                            state_d.uart_start  = 1'b0;
+                            state_d.jedec_index = state_q.jedec_index;
+                        end
+                    endcase
+
+                    if (state_q.jedec_index >= 4'd2 && state_q.jedec_index <= 4'd7) begin
+                        state_d.uart_tx_data = (jedec_nibble < 4'd10) ?
+                            ("0" + jedec_nibble) : ("A" + (jedec_nibble - 4'd10));
                     end
                 end
-
             end
             DONE: begin
                 state_d.done_counter = state_q.done_counter + 1;
                 if (state_q.done_counter == '1) begin
-                    state_d.mode = IDLE;
+                    state_d.mode = START_READ_JEDEC;
                 end
             end
         endcase         
