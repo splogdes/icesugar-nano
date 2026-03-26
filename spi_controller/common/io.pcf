@@ -9,6 +9,11 @@ set_io clk D1
 set_io tx  B3
 set_io rx  A3
 
+set_io              flash_mosi E4
+set_io -pullup yes  flash_miso F5
+set_io              flash_sclk E5
+set_io              flash_cs_n D5
+
 #   PMOD FULL (PMOD3)
 
 #   FPGA pins:

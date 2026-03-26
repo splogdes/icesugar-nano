@@ -1,12 +1,13 @@
-FILENAME   = echo
+FILENAME   = spi_controller
 PCF_FILE   = $(CURDIR)/common/io.pcf
 BUILD_DIR  = $(CURDIR)/.build
 SRC_DIR    = $(CURDIR)/src
 
-SV_FILES   = $(SRC_DIR)/baud_gen.sv \
-             $(SRC_DIR)/uart_rx.sv  \
-             $(SRC_DIR)/uart_tx.sv  \
-             $(SRC_DIR)/echo.sv
+SV_FILES   = $(SRC_DIR)/clk_div.sv \
+             $(SRC_DIR)/spi_master.sv  \
+			 $(SRC_DIR)/../../uart_controller/src/baud_gen.sv  \
+             $(SRC_DIR)/../../uart_controller/src/uart_tx.sv  \
+             $(SRC_DIR)/top.sv
 
 .PHONY: build prog_flash clean
 

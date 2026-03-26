@@ -10,6 +10,7 @@ module spi_master #(
 
     // Control signals
     input  logic                    start,
+    input  logic                    last,
     input  logic [DATA_WIDTH-1:0]   tx_data,
     output logic                    busy,
     output logic [DATA_WIDTH-1:0]   rx_data,
@@ -19,7 +20,7 @@ module spi_master #(
     output logic                    sclk,
     output logic                    mosi,
     input  logic                    miso,
-    output logic                    cs
+    output logic                    cs_n
 );
 
     localparam COUNT_BITS = $clog2(DATA_WIDTH) + 1;
@@ -39,12 +40,14 @@ module spi_master #(
         logic [DATA_WIDTH-1:0]   rx_shift;
         logic                    rx_valid;
 
+        logic                    last;
+
         logic                    miso_metastable;
         logic                    miso_sync;
         
         logic                    mosi;
 
-        logic                    n_cs;
+        logic                    cs;
     } state_t;
 
     state_t state_d, state_q;
@@ -59,7 +62,7 @@ module spi_master #(
     ) clk_div_inst (
         .clk            (clk),
         .rst            (rst),
-        .enable         (state_q.n_cs),
+        .enable         (state_q.cs),
         .sclk           (sclk),
         .miso_trigger   (miso_trigger),
         .mosi_trigger   (mosi_trigger)
@@ -78,11 +81,12 @@ module spi_master #(
                 if (start) begin
                     state_d.mode     = START;
                     state_d.tx_shift = tx_data;
+                    state_d.last     = last;
                 end
             end
             START: begin
                 state_d.mode      = TRANSFER;
-                state_d.n_cs      = 1'b1;
+                state_d.cs      = 1'b1;
                 state_d.bit_index = DATA_WIDTH;
                 state_d.mosi      = state_q.tx_shift[DATA_WIDTH-1];
                 if (CPHA == 0) begin
@@ -105,11 +109,18 @@ module spi_master #(
                 end
             end
             STOP: begin
-                if (mosi_trigger || (CPHA == 1)) begin
-                    state_d.n_cs     = 1'b0;
-                    state_d.mode     = IDLE;
+                if (state_q.last) begin
+                    if (mosi_trigger || (CPHA == 1)) begin
+                        state_d.cs     = 1'b0;
+                        state_d.mode     = IDLE;
+                        state_d.rx_valid = 1'b1;
+                        state_d.mosi     = 0;
+                    end
+                end else begin
+                    state_d.mode     = START;
+                    state_d.tx_shift = tx_data;
+                    state_d.last     = last;
                     state_d.rx_valid = 1'b1;
-                    state_d.mosi     = 0;
                 end
             end 
         endcase
@@ -124,14 +135,14 @@ module spi_master #(
             state_q.miso_metastable <= 0;
             state_q.miso_sync       <= 0;
             state_q.mosi            <= 0;
-            state_q.n_cs            <= 1'b0;
+            state_q.cs            <= 1'b0;
         end else begin
             state_q                 <= state_d;
         end
     end
 
     assign mosi     = state_q.mosi;
-    assign cs       = ~state_q.n_cs;
+    assign cs_n     = ~state_q.cs;
     assign rx_data  = state_q.rx_shift;
     assign rx_valid = state_q.rx_valid;
     assign busy     = (state_q.mode != IDLE);

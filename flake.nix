@@ -21,6 +21,7 @@
                 icestorm
                 icesprog
                 picocom
+                minicom
         ];  
       };
     }
