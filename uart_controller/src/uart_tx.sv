@@ -62,7 +62,7 @@ module uart_tx # (
                     state_d.mode      = DATA_BITS;
                     state_d.bit_index = '0;
                     state_d.tx        = state_q.tx_shift[0];
-                    state_d.tx_busy   = 1'b1;
+                    state_d.tx_shift  = state_q.tx_shift >> 1;
                 end
             end
             DATA_BITS: begin
@@ -70,11 +70,10 @@ module uart_tx # (
                     if (state_q.bit_index == (MESSAGE_BITS - 1)) begin
                         state_d.mode      = STOP_BIT;
                         state_d.tx        = 1'b1;
-                        state_d.tx_busy   = 1'b1;
                     end else begin
-                        state_d.mode      = DATA_BITS;
                         state_d.bit_index = state_q.bit_index + 1;
-                        state_d.tx        = state_q.tx_shift[state_q.bit_index + 1];
+                        state_d.tx        = state_q.tx_shift[0];
+                        state_d.tx_shift  = state_q.tx_shift >> 1;
                     end
                 end
             end
