@@ -1,12 +1,14 @@
 FILENAME   = spi_controller
-PCF_FILE   = $(CURDIR)/common/io.pcf
+ROOT       = $(CURDIR)/..
+PCF_FILE   = $(ROOT)/board/io.pcf
 BUILD_DIR  = $(CURDIR)/.build
 SRC_DIR    = $(CURDIR)/src
+LIB_DIR    = $(ROOT)/lib
 
-SV_FILES   = $(SRC_DIR)/clk_div.sv \
-             $(SRC_DIR)/spi_master.sv  \
-			 $(SRC_DIR)/../../uart_controller/src/baud_gen.sv  \
-             $(SRC_DIR)/../../uart_controller/src/uart_tx.sv  \
+SV_FILES   = $(LIB_DIR)/clk_div.sv    \
+             $(LIB_DIR)/spi_master.sv  \
+             $(LIB_DIR)/baud_gen.sv    \
+             $(LIB_DIR)/uart_tx.sv     \
              $(SRC_DIR)/top.sv
 
 .PHONY: build prog_flash clean
@@ -18,6 +20,7 @@ build: $(BUILD_DIR)
 		--pcf $(PCF_FILE) \
 		--asc $(BUILD_DIR)/$(FILENAME).asc \
 		--freq 48
+	    --gui
 	icepack $(BUILD_DIR)/$(FILENAME).asc $(BUILD_DIR)/$(FILENAME).bin
 
 prog_flash:

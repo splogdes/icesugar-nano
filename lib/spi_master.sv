@@ -86,7 +86,7 @@ module spi_master #(
             end
             START: begin
                 state_d.mode      = TRANSFER;
-                state_d.cs      = 1'b1;
+                state_d.cs        = 1'b1;
                 state_d.bit_index = DATA_WIDTH;
                 state_d.mosi      = state_q.tx_shift[DATA_WIDTH-1];
                 if (CPHA == 0) begin
@@ -111,7 +111,7 @@ module spi_master #(
             STOP: begin
                 if (state_q.last) begin
                     if (mosi_trigger || (CPHA == 1)) begin
-                        state_d.cs     = 1'b0;
+                        state_d.cs       = 1'b0;
                         state_d.mode     = IDLE;
                         state_d.rx_valid = 1'b1;
                         state_d.mosi     = 0;
@@ -135,7 +135,7 @@ module spi_master #(
             state_q.miso_metastable <= 0;
             state_q.miso_sync       <= 0;
             state_q.mosi            <= 0;
-            state_q.cs            <= 1'b0;
+            state_q.cs              <= 1'b0;
         end else begin
             state_q                 <= state_d;
         end

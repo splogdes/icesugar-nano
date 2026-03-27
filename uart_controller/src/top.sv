@@ -1,4 +1,4 @@
-module echo #(
+module top #(
     parameter CLK_FREQ     = 12000000,
     parameter BAUD_RATE    = 115200,
     parameter FRAC_BITS    = 4,

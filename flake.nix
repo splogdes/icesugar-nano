@@ -17,11 +17,12 @@
       devShells.default = pkgs.mkShell {
         packages = with pkgs; [
                 yosys
-                nextpnr
+                nextpnrWithGui
                 icestorm
                 icesprog
                 picocom
                 minicom
+                libsForQt5.qtwayland
         ];  
       };
     }
