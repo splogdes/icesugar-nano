@@ -85,8 +85,7 @@ module top #(
         .rst            (1'b0),
         .start          (state_q.uart_start),
         .tx_data        (state_q.uart_tx_data),
-        .tx             (tx),
-        .tx_busy        (uart_tx_busy)
+        .tx             (tx)
     );
 
     logic [3:0] jedec_nibble;

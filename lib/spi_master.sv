@@ -12,7 +12,7 @@ module spi_master #(
     input  logic                    start,
     input  logic                    last,
     input  logic [DATA_WIDTH-1:0]   tx_data,
-    output logic                    busy,
+    output logic                    tx_ready,
     output logic [DATA_WIDTH-1:0]   rx_data,
     output logic                    rx_valid,
 
@@ -37,6 +37,7 @@ module spi_master #(
         logic [COUNT_BITS-1:0]   bit_index;
         
         logic [DATA_WIDTH-1:0]   tx_shift;
+        logic                    tx_ready;
         logic [DATA_WIDTH-1:0]   rx_shift;
         logic                    rx_valid;
 
@@ -78,10 +79,12 @@ module spi_master #(
 
         case (state_q.mode)
             IDLE: begin
+                state_d.tx_ready = 1'b1;
                 if (start) begin
                     state_d.mode     = START;
                     state_d.tx_shift = tx_data;
                     state_d.last     = last;
+                    state_d.tx_ready = 1'b0;
                 end
             end
             START: begin
@@ -100,6 +103,9 @@ module spi_master #(
 
                     if (state_q.bit_index == 1) begin
                         state_d.mode = STOP;
+                        if (!state_q.last) begin
+                            state_d.tx_ready = 1'b1;
+                        end
                     end
                 end
 
@@ -115,12 +121,14 @@ module spi_master #(
                         state_d.mode     = IDLE;
                         state_d.rx_valid = 1'b1;
                         state_d.mosi     = 0;
+                        state_d.tx_ready = 1'b1;
                     end
                 end else begin
                     state_d.mode     = START;
                     state_d.tx_shift = tx_data;
                     state_d.last     = last;
                     state_d.rx_valid = 1'b1;
+                    state_d.tx_ready = 1'b0;
                 end
             end 
         endcase
@@ -131,6 +139,7 @@ module spi_master #(
             state_q.mode            <= IDLE;
             state_q.bit_index       <= 0;
             state_q.tx_shift        <= 0;
+            state_q.tx_ready        <= 1'b1;
             state_q.rx_shift        <= 0;
             state_q.miso_metastable <= 0;
             state_q.miso_sync       <= 0;
@@ -145,6 +154,6 @@ module spi_master #(
     assign cs_n     = ~state_q.cs;
     assign rx_data  = state_q.rx_shift;
     assign rx_valid = state_q.rx_valid;
-    assign busy     = (state_q.mode != IDLE);
+    assign tx_ready = state_q.tx_ready;
 
 endmodule

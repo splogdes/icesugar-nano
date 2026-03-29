@@ -27,14 +27,20 @@ set_io              flash_cs_n D5
 #    | 3V3  3V3 |
 #     ----------
 #
-set_io pmod1 B4
-set_io pmod2 C6
-set_io pmod3 B5
-set_io pmod4 E3
-set_io pmod5 E1
-set_io pmod6 C2
-set_io pmod7 B1
-set_io pmod8 A1
+# set_io pmod1 B4
+# set_io pmod2 C6
+# set_io pmod3 B5
+# set_io pmod4 E3
+# set_io pmod5 E1
+# set_io pmod6 C2
+# set_io pmod7 B1
+# set_io pmod8 A1
+
+set_io oled_cs_n B4
+set_io oled_din  B5
+set_io oled_clk  B1
+set_io oled_dc   E1
+set_io oled_rst  A1
 
 #   PMOD LEFT (PMOD2)
 

@@ -2,3 +2,5 @@
 .direnv/
 .build/
 icesugar-nano/
+Adafruit-SSD1351-library/
+learn-fpga/
