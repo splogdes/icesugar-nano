@@ -97,11 +97,8 @@ module uart_rx #(
 
     always_ff @(posedge clk) begin
         if (rst) begin
+            state_q                 <= '0;
             state_q.mode            <= IDLE;
-            state_q.bit_index       <= '0;
-            state_q.rx_shift        <= '0;
-            state_q.rx_valid        <= 1'b0;
-            state_q.rx_err          <= 1'b0;
             state_q.rx_metastable   <= 1'b1;
             state_q.rx_sync         <= 1'b1;
         end else begin

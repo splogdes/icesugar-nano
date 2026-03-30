@@ -14,6 +14,9 @@ module baud_gen #(
     localparam longint WRAP_VALUE      = CLK_FREQ << (FRAC_BITS - 1);
     localparam int     ACC_WIDTH       = $clog2(WRAP_VALUE) + 1;
 
+    localparam logic [ACC_WIDTH-1:0] THRESHOLD = ACC_WIDTH'(WRAP_VALUE - INC_VALUE);
+    localparam logic [ACC_WIDTH-1:0] INC       = ACC_WIDTH'(INC_VALUE);
+
     logic [ACC_WIDTH - 1:0] accumulator_d, accumulator_q;
     logic overhalf_tick_d, overhalf_tick_q;
 
@@ -23,8 +26,8 @@ module baud_gen #(
         overhalf_tick_d  = overhalf_tick_q;
 
 
-        if (accumulator_q >= (WRAP_VALUE - INC_VALUE)) begin
-            accumulator_d   = accumulator_q - (WRAP_VALUE - INC_VALUE);
+        if (accumulator_q >= THRESHOLD) begin
+            accumulator_d   = accumulator_q - THRESHOLD;
             overhalf_tick_d = ~overhalf_tick_q;
 
             if (overhalf_tick_q) begin
@@ -34,7 +37,7 @@ module baud_gen #(
             end
 
         end else begin
-            accumulator_d = accumulator_q + INC_VALUE;
+            accumulator_d = accumulator_q + INC;
         end
 
     end

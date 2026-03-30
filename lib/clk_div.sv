@@ -15,6 +15,8 @@ module clk_div #(
     localparam DIVISOR = CLK_FREQ / (2 * SPI_FREQ);
     localparam COUNT_BITS = $clog2(DIVISOR) + 1;
 
+    localparam logic [COUNT_BITS-1:0] DIVISOR_M1 = COUNT_BITS'(DIVISOR - 1);
+
     typedef struct packed {
         logic [COUNT_BITS-1:0]  count;
         logic                   sclk;
@@ -31,8 +33,8 @@ module clk_div #(
         state_d.miso_trigger = 1'b0;
         state_d.mosi_trigger = 1'b0;
 
-        if (state_q.count == DIVISOR - 1) begin
-            state_d.count = 0;
+        if (state_q.count == DIVISOR_M1) begin
+            state_d.count = '0;
             state_d.sclk  = ~state_q.sclk;
 
             if (state_q.sclk == (CPOL ^ CPHA)) begin
@@ -49,17 +51,13 @@ module clk_div #(
 
     always_ff @(posedge clk) begin
         if (rst) begin
-            state_q.count        <= 0;
+            state_q              <= '0;
             state_q.sclk         <= CPOL;
-            state_q.miso_trigger <= 1'b0;
-            state_q.mosi_trigger <= 1'b0;
         end else if (enable) begin
             state_q              <= state_d;
         end else begin
-            state_q.count        <= 0;
+            state_q              <= '0;
             state_q.sclk         <= CPOL;
-            state_q.miso_trigger <= 1'b0;
-            state_q.mosi_trigger <= 1'b0;
         end
     end
 

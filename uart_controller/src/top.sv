@@ -1,6 +1,6 @@
 module top #(
     parameter CLK_FREQ     = 12000000,
-    parameter BAUD_RATE    = 115200,
+    parameter BAUD_RATE    = 460800,
     parameter FRAC_BITS    = 4,
     parameter MESSAGE_BITS = 8
 )(
@@ -73,7 +73,7 @@ module top #(
                 end
             end
             ECHO_BYTE: begin
-                if (~tx_busy) begin
+                if (!tx_busy) begin
                     state_d.mode = IDLE;
                 end
             end

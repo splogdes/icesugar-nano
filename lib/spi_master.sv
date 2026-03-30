@@ -25,7 +25,7 @@ module spi_master #(
 
     localparam COUNT_BITS = $clog2(DATA_WIDTH) + 1;
 
-    typedef enum logic [1:0] {
+    typedef enum logic [2:0] {
         IDLE,
         START,
         TRANSFER,
@@ -120,11 +120,10 @@ module spi_master #(
                         state_d.cs       = 1'b0;
                         state_d.mode     = IDLE;
                         state_d.rx_valid = 1'b1;
-                        state_d.mosi     = 0;
+                        state_d.mosi     = 1'b0;
                         state_d.tx_ready = 1'b1;
                     end
                 end else begin
-                    // Keep CS# low, wait for start with next byte
                     state_d.tx_ready = 1'b1;
                     if (start) begin
                         state_d.mode     = START;
@@ -135,20 +134,17 @@ module spi_master #(
                     end
                 end
             end
+            default begin
+                state_d.mode = IDLE;
+            end
         endcase
     end
 
     always_ff @(posedge clk) begin
         if (rst) begin
+            state_q                 <= '0;
             state_q.mode            <= IDLE;
-            state_q.bit_index       <= 0;
-            state_q.tx_shift        <= 0;
             state_q.tx_ready        <= 1'b1;
-            state_q.rx_shift        <= 0;
-            state_q.miso_metastable <= 0;
-            state_q.miso_sync       <= 0;
-            state_q.mosi            <= 0;
-            state_q.cs              <= 1'b0;
         end else begin
             state_q                 <= state_d;
         end

@@ -90,11 +90,9 @@ module uart_tx # (
 
     always_ff @(posedge clk) begin
         if (rst) begin
+            state_q           <= '0;
             state_q.mode      <= IDLE;
-            state_q.bit_index <= '0;
-            state_q.tx_shift  <= '0;
             state_q.tx        <= 1'b1;
-            state_q.tx_busy   <= 1'b0;
         end else begin
             state_q           <= state_d;
         end

@@ -1,7 +1,7 @@
 module top #(
     parameter CLK_FREQ    = 12000000,
     parameter SPI_FREQ    = 3000000,
-    parameter BAUD_RATE   = 115200,
+    parameter BAUD_RATE   = 460800,
 
     parameter DISP_WIDTH  = 160,
     parameter DISP_HEIGHT = 80,
@@ -60,6 +60,7 @@ module top #(
         logic [3:0]              cursor_row;
         // Current character being rendered
         logic [6:0]              char_code;
+        logic                    no_advance;  // skip cursor advance (backspace)
         // Window-setup byte counter (0..10)
         logic [3:0]              win_cnt;
         // SPI
@@ -147,9 +148,9 @@ module top #(
     // Window-setup address calculation
     // ----------------------------------------------------------------
     // With MADCTL=0x78: CASET→X (width, offset +1), RASET→Y (height, offset +26)
-    wire [7:0] win_col_start = {3'd0, state_q.cursor_col, 3'd0} + 8'd1;
+    wire [7:0] win_col_start = {state_q.cursor_col, 3'b0} + 8'd1;
     wire [7:0] win_col_end   = win_col_start + 8'd7;
-    wire [7:0] win_row_start = {4'd0, state_q.cursor_row, 3'd0} + 8'd26;
+    wire [7:0] win_row_start = {1'b0, state_q.cursor_row, 3'b0} + 8'd26;
     wire [7:0] win_row_end   = win_row_start + 8'd7;
 
     // 11-byte window-setup sequence: CASET(5) + RASET(5) + RAMWR(1)
@@ -339,15 +340,23 @@ module top #(
                         // Backspace: move cursor back, overwrite with space
                         if (state_q.cursor_col != 0) begin
                             state_d.cursor_col = state_q.cursor_col - 1;
-                            state_d.char_code  = 7'd32;  // space
-                            state_d.win_cnt    = '0;
-                            state_d.mode       = SET_WINDOW;
+                        end else begin
+                            state_d.cursor_col = TEXT_COLS[4:0] - 1;
+                            if (state_q.cursor_row != 0)
+                                state_d.cursor_row = state_q.cursor_row - 1;
+                            else
+                                state_d.cursor_row = TEXT_ROWS[3:0] - 1;
                         end
+                        state_d.char_code  = 7'd32;  // space
+                        state_d.no_advance = 1'b1;
+                        state_d.win_cnt    = '0;
+                        state_d.mode       = SET_WINDOW;
                     end else if (uart_data >= 8'h20 && uart_data < 8'h7F) begin
                         // Printable character
-                        state_d.char_code = uart_data[6:0];
-                        state_d.win_cnt   = '0;
-                        state_d.mode      = SET_WINDOW;
+                        state_d.char_code  = uart_data[6:0];
+                        state_d.no_advance = 1'b0;
+                        state_d.win_cnt    = '0;
+                        state_d.mode       = SET_WINDOW;
                     end
                 end
             end
@@ -399,7 +408,7 @@ module top #(
                     end
 
                     if (char_last)
-                        state_d.mode = ADVANCE_CURSOR;
+                        state_d.mode = state_q.no_advance ? IDLE : ADVANCE_CURSOR;
                 end
             end
 
@@ -415,6 +424,10 @@ module top #(
                 end else begin
                     state_d.cursor_col = state_q.cursor_col + 1;
                 end
+                state_d.mode = IDLE;
+            end
+
+            default: begin
                 state_d.mode = IDLE;
             end
 

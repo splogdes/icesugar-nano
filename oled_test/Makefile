@@ -13,15 +13,19 @@ SV_FILES   = $(LIB_DIR)/baud_gen.sv    \
              $(SRC_DIR)/st7735s_init_rom.sv \
              $(SRC_DIR)/top.sv
 
-.PHONY: build prog_flash clean
+.PHONY: build lint prog_flash clean
+
+lint:
+	verilator --lint-only --sv -Wall -Wno-PINCONNECTEMPTY $(SV_FILES)
 
 build: $(BUILD_DIR)
-	yosys -p "synth_ice40 -json $(BUILD_DIR)/$(FILENAME).json -blif $(BUILD_DIR)/$(FILENAME).blif" $(SV_FILES)
+	yosys -p "synth_ice40 -json $(BUILD_DIR)/$(FILENAME).json -blif $(BUILD_DIR)/$(FILENAME).blif; stat" $(SV_FILES)
 	nextpnr-ice40 --lp1k --package cm36 \
 		--json $(BUILD_DIR)/$(FILENAME).json \
 		--pcf $(PCF_FILE) \
 		--asc $(BUILD_DIR)/$(FILENAME).asc \
-		--freq 48
+		--freq 48 \
+		--report $(BUILD_DIR)/$(FILENAME)_report.json
 	icepack $(BUILD_DIR)/$(FILENAME).asc $(BUILD_DIR)/$(FILENAME).bin
 
 prog_flash:

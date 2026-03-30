@@ -1,6 +1,7 @@
 module top #(
     parameter CLK_FREQ     = 12000000,
     parameter SPI_FREQ     = 1000000,
+    parameter BAUD_RATE    = 460800,
     parameter CPOL         = 0,
     parameter CPHA         = 0
 )(
@@ -53,6 +54,7 @@ module top #(
 
     logic [7:0] flash_rx_data;
     logic       flash_rx_valid;
+    logic       flash_tx_ready;
 
     spi_master #(
         .CLK_FREQ       (CLK_FREQ),
@@ -64,6 +66,7 @@ module top #(
         .rst            (1'b0),
         .start          (state_q.flash_start),
         .tx_data        (state_q.flash_tx_data),
+        .tx_ready       (flash_tx_ready),
         .rx_data        (flash_rx_data),
         .rx_valid       (flash_rx_valid),
         .last           (state_q.flash_last),
@@ -77,7 +80,7 @@ module top #(
 
     uart_tx #(
         .CLK_FREQ       (CLK_FREQ),
-        .BAUD_RATE      (115200),
+        .BAUD_RATE      (BAUD_RATE),
         .FRAC_BITS      (4),
         .MESSAGE_BITS   (8)
     ) uart_tx_inst (
@@ -85,7 +88,8 @@ module top #(
         .rst            (1'b0),
         .start          (state_q.uart_start),
         .tx_data        (state_q.uart_tx_data),
-        .tx             (tx)
+        .tx             (tx),
+        .tx_busy        (uart_tx_busy)
     );
 
     logic [3:0] jedec_nibble;
@@ -134,7 +138,10 @@ module top #(
                 state_d.jedec_index   = '0;
             end
             READ_JEDEC: begin
-                state_d.flash_last = (state_q.jedec_index == 2);
+                if (flash_tx_ready && state_q.jedec_index < 3) begin
+                    state_d.flash_start = 1'b1;
+                    state_d.flash_last  = (state_q.jedec_index == 2);
+                end
                 if (flash_rx_valid) begin
                     state_d.jedec_index = state_q.jedec_index + 1;
                     state_d.jedec[state_q.jedec_index] = flash_rx_data;
@@ -145,7 +152,7 @@ module top #(
                 end
             end
             SEND_UART: begin
-                if (~uart_tx_busy && ~state_q.uart_start) begin
+                if (!uart_tx_busy && !state_q.uart_start) begin
                     state_d.uart_start  = 1'b1;
                     state_d.jedec_index = state_q.jedec_index + 1;
 
@@ -172,7 +179,7 @@ module top #(
 
                     if (state_q.jedec_index >= 4'd2 && state_q.jedec_index <= 4'd7) begin
                         state_d.uart_tx_data = (jedec_nibble < 4'd10) ?
-                            ("0" + jedec_nibble) : ("A" + (jedec_nibble - 4'd10));
+                            ("0" + 8'(jedec_nibble)) : ("A" + 8'(jedec_nibble - 4'd10));
                     end
                 end
             end
