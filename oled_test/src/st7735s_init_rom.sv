@@ -1,4 +1,6 @@
-// ST7735S initialization ROM for 4-wire SPI
+// ST7735S initialization ROM for 4-wire SPI (160x80 landscape)
+//
+// Matches reference: github.com/wuxx/iceZ0mb1e firmware/main/main_st7735.c
 //
 // 10-bit entries: {LAST, DC, data[7:0]}
 //   DC=0: command byte
@@ -6,15 +8,9 @@
 //   LAST=1: deassert CS# after this byte (end of SPI transaction)
 //   LAST=0: keep CS# low, more bytes follow
 //
-// Pseudo-commands (top bits all zero, data[7:0] encodes type):
+// Pseudo-commands:
 //   10'h000: end of program
-//   10'h001: delay ~150ms (used after SWRESET / SLPOUT)
-//
-// Target: ST7735S, 128x160, RGB565, 4-wire SPI
-//
-// If your display is 128x128, change RASET end address from 9Fh to 7Fh
-// and you may need column/row offsets (commonly col+2, row+1 or row+3).
-// See comments at CASET/RASET entries below.
+//   10'h001: delay ~150ms
 
 module st7735s_init_rom (
     input  logic [6:0] address,
@@ -25,146 +21,138 @@ module st7735s_init_rom (
         case (address)
             // ---- Hardware reset handled externally by state machine ----
 
-            // SWRESET (01h) — Software reset
-            0:  data = {1'b1, 1'b0, 8'h01};  // cmd 01h, LAST=1
-            1:  data = 10'h001;               // pseudo: delay ~150ms
-
             // SLPOUT (11h) — Sleep out
-            2:  data = {1'b1, 1'b0, 8'h11};  // cmd 11h, LAST=1
-            3:  data = 10'h001;               // pseudo: delay ~150ms
+            0:  data = {1'b1, 1'b0, 8'h11};
+            1:  data = 10'h001;               // delay ~150ms
 
             // FRMCTR1 (B1h) — Frame rate control (normal mode)
-            //   RTNA=01h, FPA=2Ch, BPA=2Dh
-            4:  data = {1'b0, 1'b0, 8'hB1};
-            5:  data = {1'b0, 1'b1, 8'h01};
-            6:  data = {1'b0, 1'b1, 8'h2C};
-            7:  data = {1'b1, 1'b1, 8'h2D};
+            2:  data = {1'b0, 1'b0, 8'hB1};
+            3:  data = {1'b0, 1'b1, 8'h05};
+            4:  data = {1'b0, 1'b1, 8'h3C};
+            5:  data = {1'b1, 1'b1, 8'h3C};
 
             // FRMCTR2 (B2h) — Frame rate control (idle mode)
-            8:  data = {1'b0, 1'b0, 8'hB2};
-            9:  data = {1'b0, 1'b1, 8'h01};
-            10: data = {1'b0, 1'b1, 8'h2C};
-            11: data = {1'b1, 1'b1, 8'h2D};
+            6:  data = {1'b0, 1'b0, 8'hB2};
+            7:  data = {1'b0, 1'b1, 8'h05};
+            8:  data = {1'b0, 1'b1, 8'h3C};
+            9:  data = {1'b1, 1'b1, 8'h3C};
 
             // FRMCTR3 (B3h) — Frame rate control (partial mode)
-            12: data = {1'b0, 1'b0, 8'hB3};
-            13: data = {1'b0, 1'b1, 8'h01};
-            14: data = {1'b0, 1'b1, 8'h2C};
-            15: data = {1'b0, 1'b1, 8'h2D};
-            16: data = {1'b0, 1'b1, 8'h01};
-            17: data = {1'b0, 1'b1, 8'h2C};
-            18: data = {1'b1, 1'b1, 8'h2D};
+            10: data = {1'b0, 1'b0, 8'hB3};
+            11: data = {1'b0, 1'b1, 8'h05};
+            12: data = {1'b0, 1'b1, 8'h3C};
+            13: data = {1'b0, 1'b1, 8'h3C};
+            14: data = {1'b0, 1'b1, 8'h05};
+            15: data = {1'b0, 1'b1, 8'h3C};
+            16: data = {1'b1, 1'b1, 8'h3C};
 
             // INVCTR (B4h) — Display inversion control
-            19: data = {1'b0, 1'b0, 8'hB4};
-            20: data = {1'b1, 1'b1, 8'h07};
+            17: data = {1'b0, 1'b0, 8'hB4};
+            18: data = {1'b1, 1'b1, 8'h03};
 
             // PWCTR1 (C0h) — Power control 1
-            21: data = {1'b0, 1'b0, 8'hC0};
-            22: data = {1'b0, 1'b1, 8'hA2};
-            23: data = {1'b0, 1'b1, 8'h02};
-            24: data = {1'b1, 1'b1, 8'h84};
+            19: data = {1'b0, 1'b0, 8'hC0};
+            20: data = {1'b0, 1'b1, 8'hAB};
+            21: data = {1'b0, 1'b1, 8'h0B};
+            22: data = {1'b1, 1'b1, 8'h04};
 
             // PWCTR2 (C1h) — Power control 2
-            25: data = {1'b0, 1'b0, 8'hC1};
-            26: data = {1'b1, 1'b1, 8'hC5};
+            23: data = {1'b0, 1'b0, 8'hC1};
+            24: data = {1'b1, 1'b1, 8'hC5};
 
             // PWCTR3 (C2h) — Power control 3 (normal mode)
-            27: data = {1'b0, 1'b0, 8'hC2};
-            28: data = {1'b0, 1'b1, 8'h0A};
-            29: data = {1'b1, 1'b1, 8'h00};
+            25: data = {1'b0, 1'b0, 8'hC2};
+            26: data = {1'b0, 1'b1, 8'h0D};
+            27: data = {1'b1, 1'b1, 8'h00};
 
             // PWCTR4 (C3h) — Power control 4 (idle mode)
-            30: data = {1'b0, 1'b0, 8'hC3};
-            31: data = {1'b0, 1'b1, 8'h8A};
-            32: data = {1'b1, 1'b1, 8'h2A};
+            28: data = {1'b0, 1'b0, 8'hC3};
+            29: data = {1'b0, 1'b1, 8'h8D};
+            30: data = {1'b1, 1'b1, 8'h6A};
 
             // PWCTR5 (C4h) — Power control 5 (partial mode)
-            33: data = {1'b0, 1'b0, 8'hC4};
-            34: data = {1'b0, 1'b1, 8'h8A};
-            35: data = {1'b1, 1'b1, 8'hEE};
+            31: data = {1'b0, 1'b0, 8'hC4};
+            32: data = {1'b0, 1'b1, 8'h8D};
+            33: data = {1'b1, 1'b1, 8'hEE};
 
             // VMCTR1 (C5h) — VCOM control 1
-            36: data = {1'b0, 1'b0, 8'hC5};
-            37: data = {1'b1, 1'b1, 8'h0E};
-
-            // INVOFF (20h) — Display inversion off
-            38: data = {1'b1, 1'b0, 8'h20};
-
-            // MADCTL (36h) — Memory data access control
-            //   0x00 = Normal (top-left origin, RGB order)
-            //   0xC0 = MY|MX (bottom-right origin, useful for some 128x128 modules)
-            //   0xC8 = MY|MX|BGR (if colours look wrong, try toggling bit 3)
-            39: data = {1'b0, 1'b0, 8'h36};
-            40: data = {1'b1, 1'b1, 8'h00};
-
-            // COLMOD (3Ah) — Interface pixel format
-            //   05h = 16-bit/pixel (RGB565)
-            41: data = {1'b0, 1'b0, 8'h3A};
-            42: data = {1'b1, 1'b1, 8'h05};
-
-            // CASET (2Ah) — Column address set
-            //   For 128x160 native: XS=0x0000, XE=0x007F (0..127)
-            //   For 128x128 with offset 2: XS=0x0002, XE=0x0081
-            43: data = {1'b0, 1'b0, 8'h2A};
-            44: data = {1'b0, 1'b1, 8'h00};  // XS[15:8]
-            45: data = {1'b0, 1'b1, 8'h00};  // XS[7:0]  — change to 02h for 128x128 w/ offset
-            46: data = {1'b0, 1'b1, 8'h00};  // XE[15:8]
-            47: data = {1'b1, 1'b1, 8'h7F};  // XE[7:0]  — change to 81h for 128x128 w/ offset
-
-            // RASET (2Bh) — Row address set
-            //   For 128x160 native: YS=0x0000, YE=0x009F (0..159)
-            //   For 128x128 with offset 1: YS=0x0001, YE=0x0080
-            //   For 128x128 with offset 3: YS=0x0003, YE=0x0082
-            48: data = {1'b0, 1'b0, 8'h2B};
-            49: data = {1'b0, 1'b1, 8'h00};  // YS[15:8]
-            50: data = {1'b0, 1'b1, 8'h00};  // YS[7:0]  — change for 128x128 w/ offset
-            51: data = {1'b0, 1'b1, 8'h00};  // YE[15:8]
-            52: data = {1'b1, 1'b1, 8'h9F};  // YE[7:0]  — change to 80h/82h for 128x128
+            34: data = {1'b0, 1'b0, 8'hC5};
+            35: data = {1'b1, 1'b1, 8'h0F};
 
             // GMCTRP1 (E0h) — Positive gamma correction (16 params)
-            53: data = {1'b0, 1'b0, 8'hE0};
-            54: data = {1'b0, 1'b1, 8'h02};
-            55: data = {1'b0, 1'b1, 8'h1C};
-            56: data = {1'b0, 1'b1, 8'h07};
-            57: data = {1'b0, 1'b1, 8'h12};
-            58: data = {1'b0, 1'b1, 8'h37};
-            59: data = {1'b0, 1'b1, 8'h32};
-            60: data = {1'b0, 1'b1, 8'h29};
-            61: data = {1'b0, 1'b1, 8'h2D};
-            62: data = {1'b0, 1'b1, 8'h29};
-            63: data = {1'b0, 1'b1, 8'h25};
-            64: data = {1'b0, 1'b1, 8'h2B};
-            65: data = {1'b0, 1'b1, 8'h39};
-            66: data = {1'b0, 1'b1, 8'h00};
-            67: data = {1'b0, 1'b1, 8'h01};
-            68: data = {1'b0, 1'b1, 8'h03};
-            69: data = {1'b1, 1'b1, 8'h10};
+            36: data = {1'b0, 1'b0, 8'hE0};
+            37: data = {1'b0, 1'b1, 8'h07};
+            38: data = {1'b0, 1'b1, 8'h0E};
+            39: data = {1'b0, 1'b1, 8'h08};
+            40: data = {1'b0, 1'b1, 8'h07};
+            41: data = {1'b0, 1'b1, 8'h10};
+            42: data = {1'b0, 1'b1, 8'h07};
+            43: data = {1'b0, 1'b1, 8'h02};
+            44: data = {1'b0, 1'b1, 8'h07};
+            45: data = {1'b0, 1'b1, 8'h09};
+            46: data = {1'b0, 1'b1, 8'h0F};
+            47: data = {1'b0, 1'b1, 8'h25};
+            48: data = {1'b0, 1'b1, 8'h36};
+            49: data = {1'b0, 1'b1, 8'h00};
+            50: data = {1'b0, 1'b1, 8'h08};
+            51: data = {1'b0, 1'b1, 8'h04};
+            52: data = {1'b1, 1'b1, 8'h10};
 
             // GMCTRN1 (E1h) — Negative gamma correction (16 params)
-            70: data = {1'b0, 1'b0, 8'hE1};
-            71: data = {1'b0, 1'b1, 8'h03};
-            72: data = {1'b0, 1'b1, 8'h1D};
-            73: data = {1'b0, 1'b1, 8'h07};
-            74: data = {1'b0, 1'b1, 8'h06};
-            75: data = {1'b0, 1'b1, 8'h2E};
-            76: data = {1'b0, 1'b1, 8'h2C};
-            77: data = {1'b0, 1'b1, 8'h29};
-            78: data = {1'b0, 1'b1, 8'h2D};
-            79: data = {1'b0, 1'b1, 8'h2E};
-            80: data = {1'b0, 1'b1, 8'h2E};
-            81: data = {1'b0, 1'b1, 8'h37};
-            82: data = {1'b0, 1'b1, 8'h3F};
-            83: data = {1'b0, 1'b1, 8'h00};
-            84: data = {1'b0, 1'b1, 8'h00};
-            85: data = {1'b0, 1'b1, 8'h02};
-            86: data = {1'b1, 1'b1, 8'h10};
+            53: data = {1'b0, 1'b0, 8'hE1};
+            54: data = {1'b0, 1'b1, 8'h0A};
+            55: data = {1'b0, 1'b1, 8'h0D};
+            56: data = {1'b0, 1'b1, 8'h08};
+            57: data = {1'b0, 1'b1, 8'h07};
+            58: data = {1'b0, 1'b1, 8'h0F};
+            59: data = {1'b0, 1'b1, 8'h07};
+            60: data = {1'b0, 1'b1, 8'h02};
+            61: data = {1'b0, 1'b1, 8'h07};
+            62: data = {1'b0, 1'b1, 8'h09};
+            63: data = {1'b0, 1'b1, 8'h0F};
+            64: data = {1'b0, 1'b1, 8'h25};
+            65: data = {1'b0, 1'b1, 8'h35};
+            66: data = {1'b0, 1'b1, 8'h00};
+            67: data = {1'b0, 1'b1, 8'h09};
+            68: data = {1'b0, 1'b1, 8'h04};
+            69: data = {1'b1, 1'b1, 8'h10};
 
-            // NORON (13h) — Normal display mode on
-            87: data = {1'b1, 1'b0, 8'h13};
+            // PWCTR6 (FCh) — Power control 6
+            70: data = {1'b0, 1'b0, 8'hFC};
+            71: data = {1'b1, 1'b1, 8'h80};
+
+            // COLMOD (3Ah) — Interface pixel format (RGB565)
+            72: data = {1'b0, 1'b0, 8'h3A};
+            73: data = {1'b1, 1'b1, 8'h05};
+
+            // MADCTL (36h) — Memory data access control
+            //   0x78 = MX|MV|ML|BGR — landscape 160x80
+            74: data = {1'b0, 1'b0, 8'h36};
+            75: data = {1'b1, 1'b1, 8'h78};
+
+            // INVON (21h) — Display inversion on
+            76: data = {1'b1, 1'b0, 8'h21};
 
             // DISPON (29h) — Display on
-            88: data = {1'b1, 1'b0, 8'h29};
+            77: data = {1'b1, 1'b0, 8'h29};
+
+            // CASET (2Ah) — Column address set
+            //   With MADCTL MV=1: maps to short axis (80 pixels)
+            //   Offset 26: XS=0x001A, XE=0x0069 (26..105)
+            78: data = {1'b0, 1'b0, 8'h2A};
+            79: data = {1'b0, 1'b1, 8'h00};
+            80: data = {1'b0, 1'b1, 8'h1A};
+            81: data = {1'b0, 1'b1, 8'h00};
+            82: data = {1'b1, 1'b1, 8'h69};
+
+            // RASET (2Bh) — Row address set
+            //   With MADCTL MV=1: maps to long axis (160 pixels)
+            //   Offset 1: YS=0x0001, YE=0x00A0 (1..160)
+            83: data = {1'b0, 1'b0, 8'h2B};
+            84: data = {1'b0, 1'b1, 8'h00};
+            85: data = {1'b0, 1'b1, 8'h01};
+            86: data = {1'b0, 1'b1, 8'h00};
+            87: data = {1'b1, 1'b1, 8'hA0};
 
             default: data = 10'h000;  // End of program
         endcase

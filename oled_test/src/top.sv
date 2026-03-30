@@ -1,11 +1,9 @@
 module top #(
-    parameter CLK_FREQ   = 36000000,
-    parameter SPI_FREQ   = 12000000,
+    parameter CLK_FREQ   = 12000000,
+    parameter SPI_FREQ   = 3000000,
 
-    parameter DISP_WIDTH  = 128,
-    parameter DISP_HEIGHT = 160,
-    parameter COL_OFFSET  = 0, 
-    parameter ROW_OFFSET  = 0  
+    parameter DISP_WIDTH  = 160,
+    parameter DISP_HEIGHT = 80
 )(
     input  logic clk,
 
@@ -22,8 +20,6 @@ module top #(
     // ----------------------------------------------------------------
     localparam DELAY_BITS  = 21;
     localparam DELAY_COUNT = CLK_FREQ / 7;  // ~150ms
-
-    localparam PIXEL_BYTES = DISP_WIDTH * DISP_HEIGHT * 2;
 
     // ----------------------------------------------------------------
     // State machine
@@ -42,8 +38,9 @@ module top #(
         mode_t                   mode;
         logic [6:0]              rom_addr;
         logic [DELAY_BITS-1:0]   delay_cnt;
-        logic [16:0]             pixel_cnt;
-        logic [31:0]             frame;
+        logic [7:0]              pixel_x;    // 0..DISP_WIDTH-1
+        logic [6:0]              pixel_y;    // 0..DISP_HEIGHT-1
+        logic                    pixel_hi;   // 1=high byte, 0=low byte
         logic                    dc;
         logic                    rst;
         logic [7:0]              spi_tx;
@@ -93,30 +90,24 @@ module top #(
     );
 
     // ----------------------------------------------------------------
-    // Color Cycling Logic (RGB565)
+    // Checkerboard Pattern (RGB565)
     // ----------------------------------------------------------------
-    logic [15:0] active_color;
-    logic [1:0]  color_idx;
-    
-    // Use bits [5:4] of the frame counter to hold each color for 16 frames
-    assign color_idx = state_q.frame[5:4];
+    // 8x8 checkerboard: alternate green-gradient and red-gradient blocks
+    wire [15:0] checker_color = (state_q.pixel_x[3] ^ state_q.pixel_y[3]) ?
+        {5'b0, state_q.pixel_x[5:0], 5'b0} :   // green channel from x
+        {state_q.pixel_y[4:0], 11'b0};           // red channel from y
 
-    always_comb begin
-        case(color_idx)
-            2'd0: active_color = 16'hF800; // Red
-            2'd1: active_color = 16'h07E0; // Green
-            2'd2: active_color = 16'h001F; // Blue
-            2'd3: active_color = 16'hF800; // Red (wraparound safe state)
-            default: active_color = 16'h0000;
-        endcase
-    end
+    // Last pixel byte: final low byte of bottom-right pixel
+    wire pixel_last = (state_q.pixel_x == DISP_WIDTH[7:0] - 1) &&
+                      (state_q.pixel_y == DISP_HEIGHT[6:0] - 1) &&
+                      !state_q.pixel_hi;
 
     // ----------------------------------------------------------------
     // Combinational next-state
     // ----------------------------------------------------------------
     always_comb begin
         state_d = state_q;
-        state_d.spi_start = 1'b0; // Default to 0 so we only pulse it for 1 cycle
+        state_d.spi_start = 1'b0;
 
         case (state_q.mode)
 
@@ -141,8 +132,10 @@ module top #(
 
             INIT: begin
                 if (rom_is_end) begin
-                    state_d.mode      = WRITE_CMD;
-                    state_d.pixel_cnt = '0;
+                    state_d.mode     = WRITE_CMD;
+                    state_d.pixel_x  = '0;
+                    state_d.pixel_y  = '0;
+                    state_d.pixel_hi = 1'b1;
                 end else if (rom_is_delay) begin
                     state_d.rom_addr  = state_q.rom_addr + 1;
                     state_d.mode      = INIT_DELAY;
@@ -151,7 +144,7 @@ module top #(
                     state_d.dc        = rom_dc;
                     state_d.spi_tx    = rom_byte;
                     state_d.spi_start = 1'b1;
-                    state_d.spi_last  = 1'b1;
+                    state_d.spi_last  = rom_last;
                     state_d.rom_addr  = state_q.rom_addr + 1;
                 end
             end
@@ -169,36 +162,45 @@ module top #(
                     state_d.dc        = 1'b0;     // command
                     state_d.spi_tx    = 8'h2C;    // RAMWR
                     state_d.spi_start = 1'b1;
-                    state_d.spi_last  = 1'b1;     // release CS#
+                    state_d.spi_last  = 1'b0;     // keep CS# low for pixel data
                     state_d.mode      = WRITE_PIXELS;
-                    state_d.pixel_cnt = '0;
+                    state_d.pixel_x   = '0;
+                    state_d.pixel_y   = '0;
+                    state_d.pixel_hi  = 1'b1;
                 end
             end
 
             WRITE_PIXELS: begin
                 if (spi_ready && !state_q.spi_start) begin
                     state_d.spi_start = 1'b1;
-                    state_d.dc        = 1'b1;     // data
-                    state_d.spi_last  = 1'b1;     
+                    state_d.dc        = 1'b1;
+                    state_d.spi_last  = pixel_last;
 
-                    // Push the High Byte then Low Byte based on active_color
-                    if (state_q.pixel_cnt[0] == 1'b0)
-                        state_d.spi_tx = active_color[15:8]; 
+                    if (state_q.pixel_hi)
+                        state_d.spi_tx = checker_color[15:8];
                     else
-                        state_d.spi_tx = active_color[7:0];  
+                        state_d.spi_tx = checker_color[7:0];
 
-                    state_d.pixel_cnt = state_q.pixel_cnt + 1;
-
-                    if (state_q.pixel_cnt == PIXEL_BYTES[16:0] - 1) begin
-                        state_d.mode = FRAME_DONE;
+                    // Advance pixel position
+                    if (state_q.pixel_hi) begin
+                        state_d.pixel_hi = 1'b0;
+                    end else begin
+                        state_d.pixel_hi = 1'b1;
+                        if (state_q.pixel_x == DISP_WIDTH[7:0] - 1) begin
+                            state_d.pixel_x = '0;
+                            state_d.pixel_y = state_q.pixel_y + 1;
+                        end else begin
+                            state_d.pixel_x = state_q.pixel_x + 1;
+                        end
                     end
+
+                    if (pixel_last)
+                        state_d.mode = FRAME_DONE;
                 end
             end
 
             FRAME_DONE: begin
-                state_d.frame = state_q.frame + 1;
-                // BUGFIX: Loop back to WRITE_CMD (RAMWR) to avoid re-initializing
-                state_d.mode  = WRITE_CMD; 
+                // Static pattern — stay here
             end
         endcase
     end

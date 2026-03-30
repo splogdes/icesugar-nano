@@ -124,13 +124,17 @@ module spi_master #(
                         state_d.tx_ready = 1'b1;
                     end
                 end else begin
-                    state_d.mode     = START;
-                    state_d.tx_shift = tx_data;
-                    state_d.last     = last;
-                    state_d.rx_valid = 1'b1;
-                    state_d.tx_ready = 1'b0;
+                    // Keep CS# low, wait for start with next byte
+                    state_d.tx_ready = 1'b1;
+                    if (start) begin
+                        state_d.mode     = START;
+                        state_d.tx_shift = tx_data;
+                        state_d.last     = last;
+                        state_d.rx_valid = 1'b1;
+                        state_d.tx_ready = 1'b0;
+                    end
                 end
-            end 
+            end
         endcase
     end
 
