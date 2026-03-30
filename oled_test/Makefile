@@ -5,8 +5,11 @@ BUILD_DIR  = $(CURDIR)/.build
 SRC_DIR    = $(CURDIR)/src
 LIB_DIR    = $(ROOT)/lib
 
-SV_FILES   = $(LIB_DIR)/clk_div.sv    \
+SV_FILES   = $(LIB_DIR)/baud_gen.sv    \
+             $(LIB_DIR)/uart_rx.sv     \
+             $(LIB_DIR)/clk_div.sv     \
              $(LIB_DIR)/spi_master.sv  \
+             $(SRC_DIR)/font_rom.sv    \
              $(SRC_DIR)/st7735s_init_rom.sv \
              $(SRC_DIR)/top.sv
 
